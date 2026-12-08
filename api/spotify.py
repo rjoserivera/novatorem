@@ -74,12 +74,29 @@ class SpotifyTokenManager:
 
     def __init__(self) -> None:
         self._token: Optional[str] = None
+        self._refresh_token_value: Optional[str] = None
         self._lock = threading.Lock()
 
     def _get_auth_header(self) -> str:
         """Get base64 encoded authorization header."""
         credentials = f"{spotify_config.client_id}:{spotify_config.client_secret}"
         return b64encode(credentials.encode()).decode("ascii")
+
+    @staticmethod
+    def _extract_error_detail(response: requests.Response) -> str:
+        """Extract a clear error message from a failed Spotify token response."""
+        try:
+            payload = response.json()
+            error = payload.get("error", "")
+            description = payload.get("error_description", "")
+            if error and description:
+                return f"HTTP {response.status_code} ({error}: {description})"
+            if error or description:
+                return f"HTTP {response.status_code} ({error or description})"
+        except ValueError:
+            pass
+        text = response.text.strip()
+        return f"HTTP {response.status_code}: {text}" if text else f"HTTP {response.status_code}"
 
     def _refresh_token(self) -> str:
         """
@@ -91,11 +108,15 @@ class SpotifyTokenManager:
         Raises:
             AuthenticationError: If token refresh fails
         """
+        refresh_token = self._refresh_token_value or spotify_config.refresh_token
         data = {
             "grant_type": "refresh_token",
-            "refresh_token": spotify_config.refresh_token,
+            "refresh_token": refresh_token,
         }
-        headers = {"Authorization": f"Basic {self._get_auth_header()}"}
+        headers = {
+            "Authorization": f"Basic {self._get_auth_header()}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
 
         try:
             response = requests.post(
@@ -105,14 +126,21 @@ class SpotifyTokenManager:
                 timeout=10,
                 verify=False,
             )
-            response.raise_for_status()
+            if not response.ok:
+                raise AuthenticationError("Spotify", self._extract_error_detail(response))
+
             result = response.json()
 
             if "access_token" not in result:
                 raise AuthenticationError("Spotify", "No access token in response")
 
+            if result.get("refresh_token"):
+                self._refresh_token_value = result["refresh_token"].strip()
+
             return result["access_token"]
 
+        except AuthenticationError:
+            raise
         except requests.RequestException as e:
             raise AuthenticationError("Spotify", str(e)) from e
 

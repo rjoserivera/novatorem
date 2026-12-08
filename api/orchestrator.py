@@ -575,11 +575,20 @@ def make_error_svg(message: str, status_code: int = 500) -> Response:
     Returns:
         Flask Response with error SVG
     """
-    # Simple error SVG
+    import textwrap
+
+    lines = textwrap.wrap(message, width=62)[:4] or ["Unknown error"]
+    line_height = 18
+    start_y = (svg_config.height - (len(lines) - 1) * line_height) / 2
+    tspans = "\n            ".join(
+        f'<tspan x="50%" y="{start_y + i * line_height:.1f}">{escape_xml(line)}</tspan>'
+        for i, line in enumerate(lines)
+    )
+
     error_svg = f"""<svg width="{svg_config.width}" height="{svg_config.height}" xmlns="http://www.w3.org/2000/svg">
         <rect width="100%" height="100%" fill="#1a1a1a" rx="5"/>
-        <text x="50%" y="50%" fill="#ff6b6b" font-family="sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle">
-            {escape_xml(message)}
+        <text fill="#ff6b6b" font-family="sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle">
+            {tspans}
         </text>
     </svg>"""
 
@@ -626,7 +635,9 @@ def catch_all(path: str) -> Response:
     svg = make_svg(track_data, background_color, border_color, background_type, show_status, is_compact)
 
     resp = Response(svg, mimetype="image/svg+xml")
-    resp.headers["Cache-Control"] = "s-maxage=1"
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
 
     return resp
 

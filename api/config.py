@@ -22,13 +22,23 @@ RGBColor = Tuple[int, int, int]
 ColorPalette = list[RGBColor]
 
 
+def _clean_env(name: str, fallback_name: str = "") -> str:
+    """Read an environment variable and strip whitespace and surrounding quotes."""
+    value = os.getenv(name, "")
+    if not value and fallback_name:
+        value = os.getenv(fallback_name, "")
+    return value.strip().strip('"').strip("'").strip()
+
+
 @dataclass(frozen=True)
 class SpotifyConfig:
     """Spotify API configuration."""
 
-    client_id: str = field(default_factory=lambda: os.getenv("SPOTIFY_CLIENT_ID", ""))
-    client_secret: str = field(default_factory=lambda: os.getenv("SPOTIFY_SECRET_ID", ""))
-    refresh_token: str = field(default_factory=lambda: os.getenv("SPOTIFY_REFRESH_TOKEN", ""))
+    client_id: str = field(default_factory=lambda: _clean_env("SPOTIFY_CLIENT_ID"))
+    client_secret: str = field(
+        default_factory=lambda: _clean_env("SPOTIFY_SECRET_ID", "SPOTIFY_CLIENT_SECRET")
+    )
+    refresh_token: str = field(default_factory=lambda: _clean_env("SPOTIFY_REFRESH_TOKEN"))
 
     # API URLs
     token_url: str = "https://accounts.spotify.com/api/token"
@@ -44,8 +54,8 @@ class SpotifyConfig:
 class LastFmConfig:
     """Last.fm API configuration."""
 
-    api_key: str = field(default_factory=lambda: os.getenv("LAST_FM_API_KEY", ""))
-    username: str = field(default_factory=lambda: os.getenv("LAST_FM_USERNAME", ""))
+    api_key: str = field(default_factory=lambda: _clean_env("LAST_FM_API_KEY"))
+    username: str = field(default_factory=lambda: _clean_env("LAST_FM_USERNAME"))
 
     # API URLs
     api_url: str = "https://ws.audioscrobbler.com/2.0/"

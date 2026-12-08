@@ -67,6 +67,20 @@
     <a href="/redirect?compact=true"><img src="/?compact=true&background_type=blur_dark&border_color=ffffff"
         alt="Compact Mode" width="400" height="80" /></a>
   </div>
+
+  <script>
+    setInterval(function () {
+      document.querySelectorAll(".widget-wrap img").forEach(function (img) {
+        var base = img.getAttribute("data-base-src");
+        if (!base) {
+          base = img.getAttribute("src");
+          img.setAttribute("data-base-src", base);
+        }
+        var sep = base.indexOf("?") === -1 ? "?" : "&";
+        img.src = base + sep + "_t=" + Date.now();
+      });
+    }, 5000);
+  </script>
 </body>
 
 </html>

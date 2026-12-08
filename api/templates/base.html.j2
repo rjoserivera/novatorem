@@ -2,6 +2,7 @@
     viewBox="0 0 {{ width }} {{ height }}" 
     preserveAspectRatio="xMidYMid meet" 
     style="width: 100%; height: auto; display: block; max-width: {{ width }}px;"
+    data-track="{{ song_name }} - {{ artist_name }}"
     xmlns="http://www.w3.org/2000/svg" 
     xmlns:xlink="http://www.w3.org/1999/xlink">
 
@@ -153,14 +154,34 @@
                 }
 
                 .art {
+                    position: relative;
                     flex-shrink: 0;
                     display: flex;
                     justify-content: center;
                     align-items: center;
+                    width: var(--album-size);
+                    height: var(--album-size);
+                    border-radius: 50%;
+                    transition: transform 0.2s ease;
+                }
+
+                .art::after {
+                    content: "";
+                    position: absolute;
+                    width: 22%;
+                    height: 22%;
+                    border-radius: 50%;
+                    background: var(--background-color);
+                    border: 2px solid rgba(255, 255, 255, 0.25);
+                    box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.8), 0 0 3px rgba(0, 0, 0, 0.6);
+                    pointer-events: none;
+                }
+
+                .art:hover {
+                    transform: scale(1.02);
                 }
 
                 .art:hover .cover {
-                    transform: scale(1.02);
                     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
                 }
 
@@ -265,9 +286,19 @@
                 .cover {
                     width: var(--album-size);
                     height: var(--album-size);
-                    border-radius: var(--border-radius);
+                    border-radius: 50%;
                     object-fit: cover;
-                    transition: transform 0.2s ease, box-shadow 0.2s ease;
+                    animation: spin 8s linear infinite;
+                    transition: box-shadow 0.2s ease;
+                }
+
+                @keyframes spin {
+                    from {
+                        transform: rotate(0deg);
+                    }
+                    to {
+                        transform: rotate(360deg);
+                    }
                 }
 
                 .container.blur-bg .cover {
@@ -384,4 +415,29 @@
     <g id="bars">
         {{ bar_svg | safe }}
     </g>
+
+    <script type="application/ecmascript"><![CDATA[
+        (function () {
+            var POLL_MS = 5000;
+            var currentTrack = document.documentElement.getAttribute("data-track");
+            setInterval(function () {
+                var sep = window.location.search ? "&" : "?";
+                var url = window.location.pathname + window.location.search + sep + "_t=" + Date.now();
+                fetch(url, { cache: "no-store" })
+                    .then(function (r) { return r.ok ? r.text() : null; })
+                    .then(function (text) {
+                        if (!text) return;
+                        var doc = new DOMParser().parseFromString(text, "image/svg+xml");
+                        var nextSvg = doc.documentElement;
+                        if (!nextSvg || nextSvg.nodeName !== "svg") return;
+                        var nextTrack = nextSvg.getAttribute("data-track");
+                        if (nextTrack && nextTrack !== currentTrack) {
+                            currentTrack = nextTrack;
+                            document.documentElement.replaceWith(document.importNode(nextSvg, true));
+                        }
+                    })
+                    .catch(function () {});
+            }, POLL_MS);
+        })();
+    ]]></script>
 </svg>
